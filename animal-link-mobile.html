@@ -1,0 +1,1785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>动物连连看 - 手机版</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      font-family: 'Segoe UI Emoji', 'Microsoft YaHei', -apple-system, sans-serif;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    .game-container {
+      position: relative;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 16px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+      max-width: 100vw;
+      max-height: 100vh;
+      max-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      margin-bottom: 8px;
+      gap: 6px;
+    }
+
+    .title {
+      font-size: 18px;
+      color: #f39c12;
+      text-shadow: 0 0 15px rgba(243, 156, 18, 0.5);
+    }
+
+    .level-title {
+      font-size: 14px;
+      color: #00d4ff;
+    }
+
+    .stats {
+      display: flex;
+      gap: 12px;
+    }
+
+    .stat {
+      text-align: center;
+      min-width: 44px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: #888;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      color: #fff;
+      font-weight: bold;
+    }
+
+    #steps { color: #f39c12; }
+    #timer { color: #00d4ff; }
+    #score { color: #27ae60; }
+
+    .stat-value.warning { color: #e74c3c !important; animation: blink 0.5s infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    canvas {
+      display: block;
+      border-radius: 8px;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .ctrl-btn {
+      padding: 8px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      min-width: 60px;
+    }
+    .ctrl-btn:hover, .ctrl-btn:active {
+      background: rgba(255,255,255,0.2);
+      border-color: rgba(255,255,255,0.5);
+    }
+    .ctrl-btn.active {
+      background: rgba(243, 156, 18, 0.3);
+      border-color: #f39c12;
+      color: #f39c12;
+    }
+    .ctrl-btn.exit { border-color: rgba(231, 76, 60, 0.5); color: #e74c3c; }
+    .ctrl-btn.hint { border-color: rgba(39, 174, 96, 0.5); color: #27ae60; }
+    .ctrl-btn.hammer { border-color: rgba(155, 89, 182, 0.5); color: #9b59b6; }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.92);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      border-radius: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      padding: 16px;
+      z-index: 100;
+    }
+    .overlay.active { opacity: 1; pointer-events: all; }
+
+    .overlay-title {
+      font-size: 28px;
+      margin-bottom: 12px;
+      text-shadow: 0 0 20px currentColor;
+      text-align: center;
+    }
+    .overlay-title.win { color: #27ae60; }
+    .overlay-title.lose { color: #e74c3c; }
+    .overlay-title.start { color: #00d4ff; font-size: 32px; }
+
+    .overlay-sub {
+      font-size: 14px;
+      color: #aaa;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .overlay-score {
+      font-size: 16px;
+      color: #fff;
+      margin-bottom: 16px;
+      text-align: center;
+      line-height: 1.6;
+    }
+    .score-breakdown {
+      font-size: 12px;
+      color: #aaa;
+      margin-top: 6px;
+    }
+    .score-perfect {
+      color: #f39c12;
+      font-size: 20px;
+      font-weight: bold;
+      text-shadow: 0 0 10px rgba(243,156,18,0.6);
+    }
+
+    .btn {
+      padding: 12px 32px;
+      font-size: 16px;
+      font-family: inherit;
+      background: linear-gradient(135deg, #f39c12, #e67e22);
+      color: #fff;
+      border: none;
+      border-radius: 25px;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 15px rgba(243, 156, 18, 0.4);
+      margin: 5px;
+      min-width: 120px;
+    }
+    .btn:hover, .btn:active {
+      transform: scale(1.05);
+      box-shadow: 0 6px 20px rgba(243, 156, 18, 0.6);
+    }
+    .btn.green { background: linear-gradient(135deg, #27ae60, #1e8449); }
+    .btn.red { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+    .btn:disabled { background: #555 !important; cursor: not-allowed; opacity: 0.6; }
+
+    /* Level Select */
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+      max-height: 50vh;
+      overflow-y: auto;
+      padding: 4px;
+    }
+    .level-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 1px;
+    }
+    .level-btn .level-num { font-size: 14px; font-weight: bold; }
+    .level-btn .level-info { font-size: 8px; opacity: 0.7; }
+    .level-btn.locked { background: #2c3e50; color: #7f8c8d; cursor: not-allowed; }
+    .level-btn.available { background: linear-gradient(135deg, #3498db, #2980b9); color: #fff; border-color: #5dade2; }
+    .level-btn.available:active { transform: scale(0.95); }
+    .level-btn.completed { background: linear-gradient(135deg, #27ae60, #1e8449); color: #fff; border-color: #2ecc71; }
+    .level-btn.completed:active { transform: scale(0.95); }
+    .level-btn.current { background: linear-gradient(135deg, #9b59b6, #8e44ad); color: #fff; border-color: #bb8fce; animation: pulse 2s infinite; }
+    .level-btn.master { background: linear-gradient(135deg, #e67e22, #d35400); color: #fff; border-color: #f39c12; }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(155, 89, 182, 0.5); } 50% { box-shadow: 0 0 0 8px rgba(155, 89, 182, 0); } }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+    .level-detail {
+      background: rgba(255,255,255,0.05);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .level-detail-title { font-size: 16px; color: #f39c12; margin-bottom: 6px; }
+    .level-detail-info { color: #aaa; font-size: 11px; line-height: 1.5; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.8);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-size: 14px;
+      z-index: 1000;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <div class="header">
+      <div class="title">动物连连看</div>
+      <div class="level-title" id="levelDisplay">第 1 关</div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">步数</div>
+          <div class="stat-value" id="steps">30</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">时间</div>
+          <div class="stat-value" id="timer">0:00</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">得分</div>
+          <div class="stat-value" id="score">0</div>
+        </div>
+      </div>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+    <div class="controls">
+      <button class="ctrl-btn" id="pauseBtn" onclick="togglePause()">⏸</button>
+      <button class="ctrl-btn hint" id="hintBtn" onclick="showHint()">💡</button>
+      <button class="ctrl-btn hammer" id="hammerBtn" onclick="toggleHammer()" style="display:none;">🔨</button>
+      <button class="ctrl-btn exit" onclick="exitToMenu()">🚪</button>
+    </div>
+
+    <!-- Start Overlay -->
+    <div class="overlay active" id="startOverlay">
+      <div class="overlay-title start">动物连连看</div>
+      <div class="overlay-sub">闯关模式 - 20个关卡等你挑战</div>
+      <button class="btn green" onclick="showLevelSelect()">开始游戏</button>
+    </div>
+
+    <!-- Level Select Overlay -->
+    <div class="overlay" id="levelSelectOverlay">
+      <div class="overlay-title start">选择关卡</div>
+      <div class="level-grid" id="levelGrid"></div>
+      <div class="level-detail" id="levelDetail">
+        <div class="level-detail-title">第 1 关</div>
+        <div class="level-detail-info">4×4 网格 · 4种动物 · 8对<br>步数限制: 30 · 时间: 120秒</div>
+      </div>
+      <button class="btn" onclick="hideOverlays()">返回</button>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div class="overlay" id="pauseOverlay">
+      <div class="overlay-title" style="color:#00d4ff;">⏸ 已暂停</div>
+      <div class="overlay-sub">点击继续游戏</div>
+      <button class="btn green" onclick="togglePause()">▶ 继续</button>
+    </div>
+
+    <!-- Steps Exhausted Overlay -->
+    <div class="overlay" id="stepsExhaustedOverlay">
+      <div class="overlay-title" style="color:#e74c3c;">⚠ 步数耗尽</div>
+      <div class="overlay-sub" id="stepsExhaustedMsg">是否用时间换取步数？</div>
+      <div class="btn-row">
+        <button class="btn red" id="stepsBuyBtn" onclick="buySteps()">⏱ 换5步</button>
+        <button class="btn" onclick="stepsExhaustedGiveUp()">放弃</button>
+      </div>
+    </div>
+
+    <!-- End Overlay -->
+    <div class="overlay" id="endOverlay">
+      <div class="overlay-title" id="endTitle"></div>
+      <div class="overlay-score" id="endScore"></div>
+      <div class="btn-row" id="endBtnRow">
+        <button class="btn red" onclick="retryLevel()">重试</button>
+        <button class="btn green" id="continueBtn" onclick="continueWith10Seconds()">续10秒</button>
+        <button class="btn green" id="nextLevelBtn" onclick="nextLevel()">下一关</button>
+        <button class="btn" onclick="showLevelSelect()">返回</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ===== GAME CONFIG =====
+    const SHAPES = {
+      L: [
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,0],
+        [1,1,1,1,0,0,0,0,0,0],
+        [1,1,1,1,0,0,0,0,0,0],
+        [1,1,1,1,0,0,0,0,0,0],
+        [1,1,1,1,0,0,0,0,0,0]
+      ],
+      cross: [
+        [0,0,1,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,1,0,0],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [0,0,1,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,1,0,0]
+      ],
+      T: [
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [0,0,0,0,1,1,1,1,0,0],
+        [0,0,0,0,1,1,1,1,0,0],
+        [0,0,0,0,1,1,1,1,0,0],
+        [0,0,0,0,1,1,1,1,0,0],
+        [0,0,0,0,1,1,1,1,0,0],
+        [0,0,0,0,1,1,1,1,0,0]
+      ],
+      bigCross: [
+        [0,0,1,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,1,0,0],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1],
+        [0,0,1,1,1,1,1,1,0,0],
+        [0,0,1,1,1,1,1,1,0,0]
+      ],
+      E: [
+        [1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,0,0,0,0,0,0,0,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,0,0,0,0,0,0,0,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,0,0,0,0,0,0,0,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,0,0,0,0,0,0,0,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1]
+      ]
+    };
+
+    const LEVELS = [
+      { cols: 4, rows: 4, animals: 4,  steps: 20, time: 480, name: '第 1 关', hintCost: 5,  errorBase: 4,  shape: null, stones: 0  },
+      { cols: 4, rows: 6, animals: 6,  steps: 28, time: 600, name: '第 2 关', hintCost: 6,  errorBase: 6,  shape: null, stones: 0  },
+      { cols: 6, rows: 6, animals: 9,  steps: 38, time: 360, name: '第 3 关', hintCost: 8,  errorBase: 8,  shape: null, stones: 0  },
+      { cols: 6, rows: 8, animals: 12, steps: 50, time: 480, name: '第 4 关', hintCost: 10, errorBase: 10, shape: null, stones: 0  },
+      { cols: 8, rows: 8, animals: 16, steps: 65, time: 600, name: '第 5 关', hintCost: 10, errorBase: 12, shape: null, stones: 0  },
+      { cols: 6, rows: 8, animals: 16, steps: 48, time: 600, name: '第 6 关', hintCost: 10, errorBase: 8,  shape: null, stones: 0  },
+      { cols: 6, rows: 8, animals: 16, steps: 44, time: 560, name: '第 7 关', hintCost: 10, errorBase: 8,  shape: null, stones: 2  },
+      { cols: 6, rows: 8, animals: 16, steps: 40, time: 360, name: '第 8 关', hintCost: 10, errorBase: 10, shape: null, stones: 4  },
+      { cols: 6, rows: 8, animals: 16, steps: 36, time: 340, name: '第 9 关', hintCost: 10, errorBase: 10, shape: null, stones: 6  },
+      { cols: 8, rows: 8, animals: 16, steps: 34, time: 440, name: '第10关', hintCost: 10, errorBase: 12, shape: null, stones: 8  },
+      { cols: 10, rows: 6,  animals: 16, steps: 42, time: 420, name: '第11关', hintCost: 10, errorBase: 12, shape: null, stones: 8  },
+      { cols: 10, rows: 8,  animals: 12, steps: 37, time: 380, name: '第12关', hintCost: 10, errorBase: 10, shape: 'L',      stones: 5  },
+      { cols: 10, rows: 10, animals: 16, steps: 55, time: 400, name: '第13关', hintCost: 10, errorBase: 12, shape: null, stones: 10 },
+      { cols: 10, rows: 10, animals: 14, steps: 50, time: 390, name: '第14关', hintCost: 10, errorBase: 10, shape: 'cross',  stones: 8  },
+      { cols: 8,  rows: 8,  animals: 16, steps: 40, time: 420, name: '第15关', hintCost: 10, errorBase: 12, shape: null, stones: 16 },
+      { cols: 10, rows: 10, animals: 16, steps: 38, time: 400, name: '第16关', hintCost: 10, errorBase: 10, shape: 'T',       stones: 10 },
+      { cols: 10, rows: 8,  animals: 20, steps: 52, time: 500, name: '第17关', hintCost: 10, errorBase: 14, shape: null, stones: 14 },
+      { cols: 10, rows: 12, animals: 18, steps: 52, time: 460, name: '第18关', hintCost: 10, errorBase: 12, shape: 'bigCross', stones: 18 },
+      { cols: 12, rows: 8,  animals: 24, steps: 62, time: 560, name: '第19关', hintCost: 10, errorBase: 16, shape: null, stones: 16 },
+      { cols: 12, rows: 12, animals: 22, steps: 58, time: 520, name: '第20关', hintCost: 10, errorBase: 14, shape: 'E',       stones: 20 }
+    ];
+
+    const ANIMAL_POOL = ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐍','🦇','🐙','🦑','🦀','🐡','🦆','🐓'];
+
+    const GAP = 2;
+    const PADDING = 4;
+    const MARGIN = 24;
+
+    // ===== STATE =====
+    let canvas, ctx;
+    let currentLevel = 0;
+    let grid = [];
+    let selected = null;
+    let score = 0;
+    let errorCount = 0;
+    let stepsBought = 0;
+    let timeBonus = 0;
+    let errorBonus = 0;
+    let perfectBonus = 0;
+    let isPerfect = false;
+    let stepsLeft = 0;
+    let timeLeft = 0;
+    let gameRunning = false;
+    let isPaused = false;
+    let timerInterval = null;
+    let comboCount = 0;
+    let particles = [];
+    let connectingLine = null;
+    let errorFlash = null;
+    let hintCells = null;
+    let hintTimeout = null;
+    let hoveredCell = null;
+    let hammerMode = false;
+    let progress = { unlocked: 1, completed: [] };
+    let starParticles = [];
+    let matchTimeout = null;
+    let gameVersion = 0;
+    let canContinue = false;
+    let cellSize = 48;
+    let currentCellSize = 48;
+
+    // Touch state
+    let touchStartCell = null;
+
+    // ===== AUDIO =====
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playNote(freq, duration, type = 'sine', volume = 0.3, startDelay = 0) {
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0, ctx.currentTime + startDelay);
+        gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + startDelay + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startDelay + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + startDelay);
+        osc.stop(ctx.currentTime + startDelay + duration + 0.1);
+      } catch(e) {}
+    }
+
+    function playSoundSuccess() {
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, i) => playNote(freq, 0.15, 'sine', 0.25, i * 0.08));
+    }
+
+    function playSoundError() {
+      playNote(180, 0.3, 'sawtooth', 0.15, 0);
+      playNote(140, 0.4, 'sawtooth', 0.12, 0.1);
+    }
+
+    function playSoundVictory() {
+      const melody = [523.25, 659.25, 783.99, 1046.5];
+      melody.forEach((freq, i) => playNote(freq, 0.3, 'sine', 0.2, i * 0.15));
+      melody.forEach((freq, i) => playNote(freq, 0.3, 'sine', 0.2, 0.7 + i * 0.15));
+    }
+
+    function playSoundStart() {
+      playNote(392, 0.15, 'sine', 0.2, 0);
+      playNote(880, 0.25, 'sine', 0.25, 0.2);
+    }
+
+    // ===== INIT =====
+    function init() {
+      canvas = document.getElementById('gameCanvas');
+      ctx = canvas.getContext('2d');
+      setupEventListeners();
+      loadProgress();
+      gameLoop();
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
+    // ===== PROGRESS =====
+    function loadProgress() {
+      try {
+        const saved = localStorage.getItem('animalLinkMobile');
+        if (saved) progress = JSON.parse(saved);
+      } catch (e) {}
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem('animalLinkMobile', JSON.stringify(progress));
+      } catch (e) {}
+    }
+
+    // ===== LEVEL SELECT =====
+    function showLevelSelect() {
+      hideOverlays();
+      const overlay = document.getElementById('levelSelectOverlay');
+      const gridEl = document.getElementById('levelGrid');
+      const detail = document.getElementById('levelDetail');
+
+      gridEl.innerHTML = '';
+      LEVELS.forEach((level, i) => {
+        const idx = i + 1;
+        const btn = document.createElement('button');
+        btn.className = 'level-btn';
+
+        let infoText = level.shape ? `${SHAPES[level.shape][0].length}×${SHAPES[level.shape].length}` : `${level.cols}×${level.rows}`;
+
+        if (progress.completed.includes(idx)) {
+          btn.classList.add('completed');
+          const star = idx >= 16 ? '👑' : '⭐';
+          btn.innerHTML = `<span class="level-num">${star}${idx}</span><span class="level-info">${infoText}</span>`;
+          btn.onclick = () => playLevel(i);
+        } else if (idx <= progress.unlocked) {
+          btn.classList.add(i === progress.unlocked - 1 ? 'current' : 'available');
+          if (idx >= 16) btn.classList.add('master');
+          btn.innerHTML = `<span class="level-num">${idx}</span><span class="level-info">${infoText}</span>`;
+          btn.onclick = () => playLevel(i);
+        } else {
+          btn.classList.add('locked');
+          btn.innerHTML = `<span class="level-num">🔒</span><span class="level-info">${idx}</span>`;
+        }
+
+        gridEl.appendChild(btn);
+      });
+
+      const lvl = LEVELS[progress.unlocked - 1] || LEVELS[0];
+      const validCells = lvl.shape ? SHAPES[lvl.shape].flat().filter(x => x === 1).length : lvl.cols * lvl.rows;
+      const pairs = validCells - lvl.stones;
+      detail.innerHTML = `
+        <div class="level-detail-title">${lvl.name}</div>
+        <div class="level-detail-info">${lvl.shape ? lvl.shape + '形状' : lvl.cols + '×' + lvl.rows + ' 网格'} · ${lvl.animals}种动物 · ${pairs}对<br>步数: ${lvl.steps} · 时间: ${Math.floor(lvl.time/60)}分${lvl.time%60}秒 · 石头: ${lvl.stones}</div>
+      `;
+
+      overlay.classList.add('active');
+    }
+
+    function playLevel(idx) {
+      playSoundStart();
+      currentLevel = idx;
+      const level = LEVELS[idx];
+
+      stepsLeft = level.steps;
+      timeLeft = level.time;
+      score = 0;
+      comboCount = 0;
+      errorCount = 0;
+      stepsBought = 0;
+      timeBonus = 0;
+      errorBonus = 0;
+      perfectBonus = 0;
+      isPerfect = false;
+      selected = null;
+      particles = [];
+      connectingLine = null;
+      errorFlash = null;
+      hintCells = null;
+      if (hintTimeout) { clearTimeout(hintTimeout); hintTimeout = null; }
+      if (matchTimeout) { clearTimeout(matchTimeout); matchTimeout = null; }
+      gameVersion++;
+      canContinue = true;
+      isPaused = false;
+      hammerMode = false;
+
+      const pauseBtn = document.getElementById('pauseBtn');
+      pauseBtn.textContent = '⏸';
+      pauseBtn.classList.remove('active');
+      document.getElementById('pauseOverlay').classList.remove('active');
+
+      const hammerBtn = document.getElementById('hammerBtn');
+      hammerBtn.classList.remove('active');
+      if (level.stones > 0) {
+        hammerBtn.style.display = '';
+      } else {
+        hammerBtn.style.display = 'none';
+      }
+
+      // Calculate canvas size based on screen
+      const rows = level.shape ? SHAPES[level.shape].length : level.rows;
+      const cols = level.shape ? SHAPES[level.shape][0].length : level.cols;
+
+      const screenW = window.innerWidth - 32;
+      const screenH = window.innerHeight - 180;
+      const maxCellW = Math.floor((screenW - MARGIN * 2 - (cols + 1) * GAP) / cols);
+      const maxCellH = Math.floor((screenH - MARGIN * 2 - (rows + 1) * GAP) / rows);
+      currentCellSize = Math.min(maxCellW, maxCellH, 64);
+      currentCellSize = Math.max(currentCellSize, 32);
+
+      if (level.shape && SHAPES[level.shape]) {
+        const shape = SHAPES[level.shape];
+        canvas.width = MARGIN * 2 + shape[0].length * currentCellSize + (shape[0].length + 1) * GAP;
+        canvas.height = MARGIN * 2 + shape.length * currentCellSize + (shape.length + 1) * GAP;
+      } else {
+        canvas.width = MARGIN * 2 + cols * currentCellSize + (cols + 1) * GAP;
+        canvas.height = MARGIN * 2 + rows * currentCellSize + (rows + 1) * GAP;
+      }
+
+      initGrid();
+      updateUI();
+      hideOverlays();
+      gameRunning = true;
+
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(tick, 1000);
+    }
+
+    function initGrid() {
+      const level = LEVELS[currentLevel];
+      const shape = level.shape ? SHAPES[level.shape] : null;
+
+      let validCells = [];
+      if (shape) {
+        for (let r = 0; r < shape.length; r++) {
+          for (let c = 0; c < shape[r].length; c++) {
+            if (shape[r][c] === 1) validCells.push({ row: r, col: c });
+          }
+        }
+      } else {
+        for (let r = 0; r < level.rows; r++) {
+          for (let c = 0; c < level.cols; c++) {
+            validCells.push({ row: r, col: c });
+          }
+        }
+      }
+
+      const totalValid = validCells.length;
+      const totalPairs = Math.floor((totalValid - level.stones) / 2);
+
+      let stonePositions = [];
+      let availableForStone = [...validCells];
+      for (let i = 0; i < level.stones; i++) {
+        const idx = Math.floor(Math.random() * availableForStone.length);
+        stonePositions.push(availableForStone.splice(idx, 1)[0]);
+      }
+      const stoneSet = new Set(stonePositions.map(p => `${p.row},${p.col}`));
+
+      let animals = [];
+      for (let i = 0; i < totalPairs; i++) {
+        const animal = ANIMAL_POOL[i % level.animals];
+        animals.push(animal, animal);
+      }
+
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function validateGrid(tmpGrid) {
+        for (let i = 0; i < validCells.length; i++) {
+          const { row: r1, col: c1 } = validCells[i];
+          if (!tmpGrid[r1] || !tmpGrid[r1][c1]) continue;
+          for (let j = i + 1; j < validCells.length; j++) {
+            const { row: r2, col: c2 } = validCells[j];
+            if (!tmpGrid[r2] || !tmpGrid[r2][c2]) continue;
+            if (tmpGrid[r1][c1].stone || tmpGrid[r2][c2].stone) continue;
+            if (tmpGrid[r1][c1].animal !== tmpGrid[r2][c2].animal) continue;
+            const savedGrid = grid;
+            grid = tmpGrid;
+            try {
+              const result = canConnect(r1, c1, r2, c2);
+              if (!result) return false;
+            } finally {
+              grid = savedGrid;
+            }
+          }
+        }
+        return true;
+      }
+
+      const animalCells = validCells.filter(p => !stoneSet.has(`${p.row},${p.col}`));
+
+      const maxAttempts = 100;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const shuffled = shuffle(animals);
+
+        const tmpGrid = [];
+        for (let r = 0; r < level.rows; r++) {
+          tmpGrid[r] = [];
+          for (let c = 0; c < level.cols; c++) {
+            if (shape && (!shape[r] || shape[r][c] !== 1)) {
+              tmpGrid[r][c] = { animal: null, removed: true, stone: false, invalid: true };
+            } else if (stoneSet.has(`${r},${c}`)) {
+              tmpGrid[r][c] = { animal: '🪨', removed: false, stone: true, alpha: 1 };
+            } else {
+              tmpGrid[r][c] = { animal: null, removed: true, stone: false };
+            }
+          }
+        }
+
+        let animalIdx = 0;
+        for (const cell of animalCells) {
+          tmpGrid[cell.row][cell.col].animal = shuffled[animalIdx++];
+          tmpGrid[cell.row][cell.col].removed = false;
+        }
+
+        if (validateGrid(tmpGrid)) {
+          grid = [];
+          for (let r = 0; r < level.rows; r++) {
+            grid[r] = [];
+            for (let c = 0; c < level.cols; c++) {
+              grid[r][c] = { ...tmpGrid[r][c], alpha: 1, scale: 1 };
+            }
+          }
+          return;
+        }
+      }
+
+      // Fallback
+      const lastShuffled = shuffle(animals);
+      grid = [];
+      let animalIdx2 = 0;
+      for (let r = 0; r < level.rows; r++) {
+        grid[r] = [];
+        for (let c = 0; c < level.cols; c++) {
+          if (shape && (!shape[r] || shape[r][c] !== 1)) {
+            grid[r][c] = { animal: null, removed: true, stone: false, invalid: true, alpha: 1 };
+          } else if (stoneSet.has(`${r},${c}`)) {
+            grid[r][c] = { animal: '🪨', removed: false, stone: true, alpha: 1, scale: 1 };
+          } else {
+            grid[r][c] = { animal: lastShuffled[animalIdx2++], removed: false, stone: false, alpha: 1, scale: 1 };
+          }
+        }
+      }
+    }
+
+    function tick() {
+      if (!gameRunning || isPaused) return;
+      timeLeft--;
+      updateUI();
+      if (timeLeft <= 0) endGame(false);
+    }
+
+    function updateUI() {
+      const level = LEVELS[currentLevel];
+      const mins = Math.floor(timeLeft / 60);
+      const secs = timeLeft % 60;
+
+      document.getElementById('levelDisplay').textContent = level.name;
+      document.getElementById('steps').textContent = stepsLeft;
+      document.getElementById('timer').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+      document.getElementById('score').textContent = score;
+
+      const stepsEl = document.getElementById('steps');
+      if (stepsLeft <= 5) stepsEl.classList.add('warning');
+      else stepsEl.classList.remove('warning');
+
+      const timerEl = document.getElementById('timer');
+      if (timeLeft <= 30) timerEl.classList.add('warning');
+      else timerEl.classList.remove('warning');
+    }
+
+    function hideOverlays() {
+      document.querySelectorAll('.overlay').forEach(o => o.classList.remove('active'));
+    }
+
+    // ===== GAME LOGIC =====
+    function getCellPos(row, col) {
+      return {
+        x: MARGIN + GAP + col * (currentCellSize + GAP),
+        y: MARGIN + GAP + row * (currentCellSize + GAP)
+      };
+    }
+
+    function getPointPos(row, col) {
+      const level = LEVELS[currentLevel];
+      let x, y;
+      if (col < 0) {
+        x = MARGIN + GAP - currentCellSize / 2;
+      } else if (col >= level.cols) {
+        x = MARGIN + GAP + level.cols * (currentCellSize + GAP) + currentCellSize / 2;
+      } else {
+        x = MARGIN + GAP + col * (currentCellSize + GAP) + currentCellSize / 2;
+      }
+      if (row < 0) {
+        y = MARGIN + GAP - currentCellSize / 2;
+      } else if (row >= level.rows) {
+        y = MARGIN + GAP + level.rows * (currentCellSize + GAP) + currentCellSize / 2;
+      } else {
+        y = MARGIN + GAP + row * (currentCellSize + GAP) + currentCellSize / 2;
+      }
+      return { x, y };
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function isCellBlocking(r, c) {
+      const level = LEVELS[currentLevel];
+      if (r < 0 || r >= level.rows || c < 0 || c >= level.cols) return false;
+      if (grid[r][c].stone) return true;
+      return !grid[r][c].removed;
+    }
+
+    function canPass(r1, c1, r2, c2) {
+      if (r1 === r2) {
+        const minC = Math.min(c1, c2), maxC = Math.max(c1, c2);
+        for (let c = minC + 1; c < maxC; c++) {
+          if (isCellBlocking(r1, c)) return false;
+        }
+        return true;
+      }
+      if (c1 === c2) {
+        const minR = Math.min(r1, r2), maxR = Math.max(r1, r2);
+        for (let r = minR + 1; r < maxR; r++) {
+          if (isCellBlocking(r, c1)) return false;
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function pathLen(pts, r1, c1, r2, c2) {
+      let total = 0, pr = r1, pc = c1;
+      for (const p of pts) {
+        total += Math.abs(p.row - pr) + Math.abs(p.col - pc);
+        pr = p.row; pc = p.col;
+      }
+      total += Math.abs(r2 - pr) + Math.abs(c2 - pc);
+      return total;
+    }
+
+    function canConnect(r1, c1, r2, c2) {
+      if (!grid[r1] || !grid[r1][c1] || !grid[r2] || !grid[r2][c2]) return null;
+      if (grid[r1][c1].animal !== grid[r2][c2].animal) return null;
+      if (r1 === r2 && c1 === c2) return null;
+
+      const level = LEVELS[currentLevel];
+      let best = null, bestL = Infinity;
+
+      if (r1 === r2 && canPass(r1, c1, r2, c2)) {
+        best = { path: [] }; bestL = Math.abs(c2 - c1);
+      }
+      if (c1 === c2 && canPass(r1, c1, r2, c2)) {
+        const l = Math.abs(r2 - r1);
+        if (l < bestL) { best = { path: [] }; bestL = l; }
+      }
+
+      if (canPass(r1, c1, r1, c2) && canPass(r1, c2, r2, c2) && !isCellBlocking(r1, c2)) {
+        const pts = [{ row: r1, col: c2 }];
+        const l = pathLen(pts, r1, c1, r2, c2);
+        if (l < bestL) { best = { path: pts }; bestL = l; }
+      }
+      if (canPass(r1, c1, r2, c1) && canPass(r2, c1, r2, c2) && !isCellBlocking(r2, c1)) {
+        const pts = [{ row: r2, col: c1 }];
+        const l = pathLen(pts, r1, c1, r2, c2);
+        if (l < bestL) { best = { path: pts }; bestL = l; }
+      }
+
+      for (let rm = -1; rm <= level.rows; rm++) {
+        if (rm === r1 || rm === r2) continue;
+        if (canPass(r1, c1, rm, c1) && canPass(rm, c1, rm, c2) && canPass(rm, c2, r2, c2) &&
+            !isCellBlocking(rm, c1) && !isCellBlocking(rm, c2)) {
+          const pts = [{ row: rm, col: c1 }, { row: rm, col: c2 }];
+          const l = pathLen(pts, r1, c1, r2, c2);
+          if (l < bestL) { best = { path: pts }; bestL = l; }
+        }
+      }
+
+      for (let cm = -1; cm <= level.cols; cm++) {
+        if (cm === c1 || cm === c2) continue;
+        if (canPass(r1, c1, r1, cm) && canPass(r1, cm, r2, cm) && canPass(r2, cm, r2, c2) &&
+            !isCellBlocking(r1, cm) && !isCellBlocking(r2, cm)) {
+          const pts = [{ row: r1, col: cm }, { row: r2, col: cm }];
+          const l = pathLen(pts, r1, c1, r2, c2);
+          if (l < bestL) { best = { path: pts }; bestL = l; }
+        }
+      }
+
+      return best;
+    }
+
+    function createParticles(x, y, count = 15) {
+      const colors = ['#f39c12','#e74c3c','#27ae60','#3498db','#9b59b6','#00d4ff'];
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 10,
+          vy: (Math.random() - 0.5) * 10,
+          size: Math.random() * 6 + 2,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1, decay: 0.02 + Math.random() * 0.02
+        });
+      }
+    }
+
+    function createStarBurst() {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      for (let i = 0; i < 50; i++) {
+        const angle = (i / 50) * Math.PI * 2;
+        const speed = 3 + Math.random() * 5;
+        starParticles.push({
+          x: cx, y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: Math.random() * 8 + 3,
+          color: ['#f39c12','#00d4ff','#27ae60','#e74c3c','#9b59b6'][Math.floor(Math.random()*5)],
+          alpha: 1, alphaDecay: 0.015
+        });
+      }
+    }
+
+    // ===== INPUT =====
+    function getCellFromPoint(x, y) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = x - rect.left;
+      const my = y - rect.top;
+      const level = LEVELS[currentLevel];
+
+      for (let r = 0; r < level.rows; r++) {
+        for (let c = 0; c < level.cols; c++) {
+          const pos = getCellPos(r, c);
+          if (mx >= pos.x && mx <= pos.x + currentCellSize && my >= pos.y && my <= pos.y + currentCellSize) {
+            return { row: r, col: c };
+          }
+        }
+      }
+      return null;
+    }
+
+    function setupEventListeners() {
+      // Mouse events
+      canvas.addEventListener('mousemove', (e) => {
+        hoveredCell = getCellFromPoint(e.clientX, e.clientY);
+      });
+      canvas.addEventListener('mouseleave', () => { hoveredCell = null; });
+      canvas.addEventListener('click', (e) => {
+        if (!gameRunning || isPaused) return;
+        const cell = hoveredCell;
+        if (!cell) return;
+        handleCellClick(cell.row, cell.col);
+      });
+
+      // Touch events
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (!gameRunning || isPaused) return;
+        const touch = e.touches[0];
+        const cell = getCellFromPoint(touch.clientX, touch.clientY);
+        if (cell) {
+          touchStartCell = cell;
+          hoveredCell = cell;
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!gameRunning || isPaused) return;
+        const touch = e.touches[0];
+        hoveredCell = getCellFromPoint(touch.clientX, touch.clientY);
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        if (!gameRunning || isPaused) return;
+        if (hoveredCell && touchStartCell) {
+          if (hoveredCell.row === touchStartCell.row && hoveredCell.col === touchStartCell.col) {
+            handleCellClick(hoveredCell.row, hoveredCell.col);
+          }
+        }
+        touchStartCell = null;
+      }, { passive: false });
+    }
+
+    function handleCellClick(row, col) {
+      const cell = grid[row]?.[col];
+      if (!cell) return;
+
+      if (hammerMode) {
+        if (cell.stone && !cell.invalid) {
+          stepsLeft = Math.max(0, stepsLeft - 2);
+          updateUI();
+          if (stepsLeft <= 0) { showStepsExhausted(); return; }
+          grid[row][col].removed = true;
+          grid[row][col].stone = false;
+          grid[row][col].animal = null;
+          hammerMode = false;
+          document.getElementById('hammerBtn').classList.remove('active');
+          return;
+        }
+        return;
+      }
+
+      if (cell.removed || cell.stone || cell.invalid) return;
+
+      if (!selected) {
+        selected = { row, col };
+      } else {
+        if (selected.row === row && selected.col === col) {
+          selected = null;
+        } else {
+          try {
+            const result = canConnect(selected.row, selected.col, row, col);
+            if (result) {
+              comboCount++;
+              score += 100 + Math.floor(comboCount - 1) * 50;
+              stepsLeft--;
+              updateUI();
+              if (stepsLeft <= 0) {
+                showStepsExhausted();
+                selected = null;
+                connectingLine = null;
+                return;
+              }
+
+              connectingLine = {
+                from: { row: selected.row, col: selected.col },
+                to: { row, col },
+                path: [...result.path],
+                alpha: 1
+              };
+
+              const fromPos = getCellPos(selected.row, selected.col);
+              const toPos = getCellPos(row, col);
+              createParticles(fromPos.x + currentCellSize/2, fromPos.y + currentCellSize/2);
+              createParticles(toPos.x + currentCellSize/2, toPos.y + currentCellSize/2);
+
+              const savedSel = { row: selected.row, col: selected.col };
+              const currentVersion = gameVersion;
+              playSoundSuccess();
+              if (matchTimeout) clearTimeout(matchTimeout);
+              matchTimeout = setTimeout(() => {
+                if (currentVersion !== gameVersion || !gameRunning) return;
+                grid[savedSel.row][savedSel.col].removed = true;
+                grid[row][col].removed = true;
+                selected = null;
+                connectingLine = null;
+                createParticles(toPos.x + currentCellSize/2, toPos.y + currentCellSize/2, 10);
+                matchTimeout = null;
+                checkWin();
+              }, 350);
+            } else {
+              playSoundError();
+              comboCount = 0;
+              errorCount++;
+              stepsLeft--;
+              updateUI();
+              errorFlash = { row, col, alpha: 0.8 };
+              setTimeout(() => { errorFlash = null; }, 350);
+              selected = null;
+              if (stepsLeft <= 0) {
+                showStepsExhausted();
+                return;
+              }
+            }
+          } catch (e) {
+            console.error('Connection error:', e);
+            selected = null;
+          }
+        }
+      }
+    }
+
+    function checkWin() {
+      if (!gameRunning) return;
+      const level = LEVELS[currentLevel];
+      for (let r = 0; r < level.rows; r++) {
+        for (let c = 0; c < level.cols; c++) {
+          if (!grid[r] || !grid[r][c]) continue;
+          const cell = grid[r][c];
+          if (cell.invalid || cell.stone) continue;
+          if (!cell.removed) return;
+        }
+      }
+
+      timeBonus = timeLeft * 10;
+      score += timeBonus;
+      score += (currentLevel + 1) * 300;
+
+      if (errorCount === 0) {
+        isPerfect = true;
+        perfectBonus = 500;
+        errorBonus = 300;
+        score += perfectBonus + errorBonus;
+      } else if (errorCount <= level.errorBase) {
+        errorBonus = Math.floor((level.errorBase - errorCount) / level.errorBase * 300);
+        score += errorBonus;
+      }
+
+      endGame(true);
+    }
+
+    function endGame(won) {
+      gameRunning = false;
+      clearInterval(timerInterval);
+      if (matchTimeout) { clearTimeout(matchTimeout); matchTimeout = null; }
+      if (hintTimeout) { clearTimeout(hintTimeout); hintTimeout = null; }
+      gameVersion++;
+
+      const overlay = document.getElementById('endOverlay');
+      const title = document.getElementById('endTitle');
+      const scoreText = document.getElementById('endScore');
+      const nextBtn = document.getElementById('nextLevelBtn');
+
+      if (won) {
+        playSoundVictory();
+        createStarBurst();
+        const lvlNum = currentLevel + 1;
+        if (isPerfect) {
+          title.textContent = '★ 完美通关 ★';
+          title.className = 'overlay-title win';
+          scoreText.innerHTML = `<div class="score-perfect">最终得分: ${score}</div>`;
+        } else {
+          title.textContent = currentLevel === LEVELS.length - 1 ? '全部通关!' : '恭喜过关!';
+          title.className = 'overlay-title win';
+          scoreText.innerHTML = `<div>最终得分: ${score}</div>`;
+        }
+
+        const level = LEVELS[currentLevel];
+        const baseScore = (currentLevel + 1) * 300;
+        let breakdown = `<div class="score-breakdown">`;
+        breakdown += `基础奖励: +${baseScore}<br>`;
+        breakdown += `剩余时间: +${timeBonus}<br>`;
+        if (isPerfect) {
+          breakdown += `零失误: +${errorBonus}<br>`;
+          breakdown += `完美通关: +${perfectBonus}`;
+        } else if (errorCount <= level.errorBase) {
+          breakdown += `精准奖励: +${errorBonus}`;
+        }
+        breakdown += `</div>`;
+        scoreText.innerHTML += breakdown;
+
+        if (!progress.completed.includes(lvlNum)) {
+          progress.completed.push(lvlNum);
+        }
+        if (currentLevel < LEVELS.length - 1) {
+          progress.unlocked = Math.max(progress.unlocked, currentLevel + 2);
+        }
+        if (progress.completed.length === LEVELS.length) {
+          progress.unlocked = LEVELS.length;
+        }
+        saveProgress();
+
+        if (currentLevel < LEVELS.length - 1) {
+          nextBtn.style.display = '';
+          nextBtn.textContent = '下一关';
+          nextBtn.className = 'btn green';
+        } else {
+          nextBtn.style.display = 'none';
+        }
+        const continueBtn = document.getElementById('continueBtn');
+        continueBtn.style.display = 'none';
+      } else {
+        title.textContent = '挑战失败';
+        title.className = 'overlay-title lose';
+        scoreText.textContent = `得分: ${score}`;
+        nextBtn.style.display = 'none';
+        const continueBtn = document.getElementById('continueBtn');
+        if (canContinue) {
+          continueBtn.style.display = '';
+          continueBtn.disabled = false;
+          continueBtn.textContent = '续10秒';
+        } else {
+          continueBtn.style.display = '';
+          continueBtn.disabled = true;
+          continueBtn.textContent = '已用完';
+        }
+      }
+
+      overlay.classList.add('active');
+    }
+
+    function retryLevel() { playLevel(currentLevel); }
+    function nextLevel() { if (currentLevel < LEVELS.length - 1) playLevel(currentLevel + 1); }
+    function continueWith10Seconds() {
+      if (!canContinue) return;
+      canContinue = false;
+      timeLeft += 10;
+      hideOverlays();
+      gameRunning = true;
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(tick, 1000);
+      updateUI();
+    }
+
+    function exitToMenu() {
+      gameRunning = false;
+      isPaused = false;
+      hammerMode = false;
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      hideOverlays();
+      showLevelSelect();
+    }
+
+    function showHint() {
+      if (!gameRunning) return;
+      document.getElementById('stepsExhaustedOverlay').classList.remove('active');
+      const cells = [];
+      const level = LEVELS[currentLevel];
+      for (let r = 0; r < level.rows; r++) {
+        for (let c = 0; c < level.cols; c++) {
+          if (!grid[r][c].removed && !grid[r][c].stone && !grid[r][c].invalid) {
+            cells.push({ row: r, col: c });
+          }
+        }
+      }
+      for (let i = 0; i < cells.length; i++) {
+        for (let j = i + 1; j < cells.length; j++) {
+          const result = canConnect(cells[i].row, cells[i].col, cells[j].row, cells[j].col);
+          if (result) {
+            timeLeft = Math.max(0, timeLeft - level.hintCost);
+            updateUI();
+            if (timeLeft <= 0) { endGame(false); return; }
+            if (hintTimeout) clearTimeout(hintTimeout);
+            hintCells = [cells[i], cells[j]];
+            hintTimeout = setTimeout(() => { hintCells = null; hintTimeout = null; }, 2000);
+            return;
+          }
+        }
+      }
+      selected = null;
+      connectingLine = null;
+      showToast('当前没有可连接的对，正在重新洗牌...');
+      reshuffleGrid();
+    }
+
+    function reshuffleGrid() {
+      const level = LEVELS[currentLevel];
+      const shape = level.shape ? SHAPES[level.shape] : null;
+
+      let validCells = [];
+      if (shape) {
+        for (let r = 0; r < shape.length; r++) {
+          for (let c = 0; c < shape[r].length; c++) {
+            if (shape[r][c] === 1) validCells.push({ row: r, col: c });
+          }
+        }
+      } else {
+        for (let r = 0; r < level.rows; r++) {
+          for (let c = 0; c < level.cols; c++) {
+            validCells.push({ row: r, col: c });
+          }
+        }
+      }
+
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      const remainingAnimals = [];
+      const remainingCells = [];
+      for (let r = 0; r < level.rows; r++) {
+        for (let c = 0; c < level.cols; c++) {
+          if (!grid[r][c].removed && !grid[r][c].stone && !grid[r][c].invalid) {
+            remainingAnimals.push(grid[r][c].animal);
+            remainingCells.push({ row: r, col: c });
+          }
+        }
+      }
+
+      function hasAnyMove(tmpGrid) {
+        for (let i = 0; i < validCells.length; i++) {
+          const { row: r1, col: c1 } = validCells[i];
+          if (!tmpGrid[r1] || !tmpGrid[r1][c1]) continue;
+          if (tmpGrid[r1][c1].stone || tmpGrid[r1][c1].removed || tmpGrid[r1][c1].invalid) continue;
+          for (let j = i + 1; j < validCells.length; j++) {
+            const { row: r2, col: c2 } = validCells[j];
+            if (!tmpGrid[r2] || !tmpGrid[r2][c2]) continue;
+            if (tmpGrid[r2][c2].stone || tmpGrid[r2][c2].removed || tmpGrid[r2][c2].invalid) continue;
+            if (tmpGrid[r1][c1].animal !== tmpGrid[r2][c2].animal) continue;
+            const savedGrid = grid;
+            grid = tmpGrid;
+            try {
+              const result = canConnect(r1, c1, r2, c2);
+              if (result) return true;
+            } finally {
+              grid = savedGrid;
+            }
+          }
+        }
+        return false;
+      }
+
+      const currentStoneSet = new Set();
+      for (let r = 0; r < level.rows; r++) {
+        for (let c = 0; c < level.cols; c++) {
+          if (grid[r] && grid[r][c] && grid[r][c].stone) {
+            currentStoneSet.add(`${r},${c}`);
+          }
+        }
+      }
+
+      const maxAttempts = 100;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const tmpGrid = [];
+        for (let r = 0; r < level.rows; r++) {
+          tmpGrid[r] = [];
+          for (let c = 0; c < level.cols; c++) {
+            if (shape && (!shape[r] || shape[r][c] !== 1)) {
+              tmpGrid[r][c] = { animal: null, removed: true, stone: false, invalid: true };
+            } else if (currentStoneSet.has(`${r},${c}`)) {
+              tmpGrid[r][c] = { animal: '🪨', removed: false, stone: true, alpha: 1 };
+            } else {
+              tmpGrid[r][c] = { animal: null, removed: true, stone: false };
+            }
+          }
+        }
+
+        const shuffled = shuffle(remainingAnimals);
+        let animalIdx = 0;
+        for (const cell of remainingCells) {
+          tmpGrid[cell.row][cell.col].animal = shuffled[animalIdx];
+          tmpGrid[cell.row][cell.col].removed = false;
+          animalIdx++;
+        }
+
+        if (hasAnyMove(tmpGrid)) {
+          for (let r = 0; r < level.rows; r++) {
+            for (let c = 0; c < level.cols; c++) {
+              grid[r][c].animal = tmpGrid[r][c].animal;
+            }
+          }
+          updateUI();
+          return;
+        }
+      }
+
+      showToast('正在重新布局...');
+      reshuffleWithNewStones();
+    }
+
+    function reshuffleWithNewStones() {
+      const level = LEVELS[currentLevel];
+      const shape = level.shape ? SHAPES[level.shape] : null;
+
+      let validCells = [];
+      if (shape) {
+        for (let r = 0; r < shape.length; r++) {
+          for (let c = 0; c < shape[r].length; c++) {
+            if (shape[r][c] === 1) validCells.push({ row: r, col: c });
+          }
+        }
+      } else {
+        for (let r = 0; r < level.rows; r++) {
+          for (let c = 0; c < level.cols; c++) {
+            validCells.push({ row: r, col: c });
+          }
+        }
+      }
+
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      const remainingAnimals = [];
+      for (let r = 0; r < level.rows; r++) {
+        for (let c = 0; c < level.cols; c++) {
+          if (!grid[r][c].removed && !grid[r][c].stone && !grid[r][c].invalid) {
+            remainingAnimals.push(grid[r][c].animal);
+          }
+        }
+      }
+
+      function hasAnyMove(tmpGrid) {
+        for (let i = 0; i < validCells.length; i++) {
+          const { row: r1, col: c1 } = validCells[i];
+          if (!tmpGrid[r1] || !tmpGrid[r1][c1]) continue;
+          if (tmpGrid[r1][c1].stone || tmpGrid[r1][c1].removed || tmpGrid[r1][c1].invalid) continue;
+          for (let j = i + 1; j < validCells.length; j++) {
+            const { row: r2, col: c2 } = validCells[j];
+            if (!tmpGrid[r2] || !tmpGrid[r2][c2]) continue;
+            if (tmpGrid[r2][c2].stone || tmpGrid[r2][c2].removed || tmpGrid[r2][c2].invalid) continue;
+            if (tmpGrid[r1][c1].animal !== tmpGrid[r2][c2].animal) continue;
+            const savedGrid = grid;
+            grid = tmpGrid;
+            try {
+              const result = canConnect(r1, c1, r2, c2);
+              if (result) return true;
+            } finally {
+              grid = savedGrid;
+            }
+          }
+        }
+        return false;
+      }
+
+      const maxAttempts = 200;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const stonePositions = [];
+        const availableForStone = [...validCells];
+        for (let i = 0; i < level.stones; i++) {
+          const idx = Math.floor(Math.random() * availableForStone.length);
+          stonePositions.push(availableForStone.splice(idx, 1)[0]);
+        }
+        const stoneSet = new Set(stonePositions.map(p => `${p.row},${p.col}`));
+
+        const tmpGrid = [];
+        for (let r = 0; r < level.rows; r++) {
+          tmpGrid[r] = [];
+          for (let c = 0; c < level.cols; c++) {
+            if (shape && (!shape[r] || shape[r][c] !== 1)) {
+              tmpGrid[r][c] = { animal: null, removed: true, stone: false, invalid: true };
+            } else if (stoneSet.has(`${r},${c}`)) {
+              tmpGrid[r][c] = { animal: '🪨', removed: false, stone: true, alpha: 1 };
+            } else {
+              tmpGrid[r][c] = { animal: null, removed: true, stone: false };
+            }
+          }
+        }
+
+        const shuffled = shuffle(remainingAnimals);
+        const animalCells = validCells.filter(p => !stoneSet.has(`${p.row},${p.col}`));
+        let animalIdx = 0;
+        for (const cell of animalCells) {
+          tmpGrid[cell.row][cell.col].animal = shuffled[animalIdx++];
+          tmpGrid[cell.row][cell.col].removed = false;
+        }
+
+        if (hasAnyMove(tmpGrid)) {
+          for (let r = 0; r < level.rows; r++) {
+            for (let c = 0; c < level.cols; c++) {
+              grid[r][c] = { ...tmpGrid[r][c], alpha: 1, scale: 1 };
+            }
+          }
+          updateUI();
+          return;
+        }
+      }
+
+      showToast('正在重新初始化...');
+      initGrid();
+      timeLeft = level.time;
+      stepsLeft = level.steps;
+      updateUI();
+    }
+
+    function toggleHammer() {
+      if (!gameRunning || isPaused) return;
+      hammerMode = !hammerMode;
+      const hammerBtn = document.getElementById('hammerBtn');
+      if (hammerMode) {
+        hammerBtn.classList.add('active');
+        selected = null;
+        connectingLine = null;
+      } else {
+        hammerBtn.classList.remove('active');
+      }
+    }
+
+    function togglePause() {
+      if (!gameRunning) return;
+      isPaused = !isPaused;
+      const pauseBtn = document.getElementById('pauseBtn');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+
+      if (isPaused) {
+        clearInterval(timerInterval);
+        pauseBtn.textContent = '▶';
+        pauseBtn.classList.add('active');
+        pauseOverlay.classList.add('active');
+      } else {
+        timerInterval = setInterval(tick, 1000);
+        pauseBtn.textContent = '⏸';
+        pauseBtn.classList.remove('active');
+        pauseOverlay.classList.remove('active');
+      }
+    }
+
+    function showStepsExhausted() {
+      isPaused = true;
+      clearInterval(timerInterval);
+      const overlay = document.getElementById('stepsExhaustedOverlay');
+      const msg = document.getElementById('stepsExhaustedMsg');
+      const buyBtn = document.getElementById('stepsBuyBtn');
+      if (timeLeft < 10) {
+        msg.textContent = '剩余时间不足10秒，无法兑换！';
+        buyBtn.style.display = 'none';
+      } else {
+        msg.textContent = `当前剩余时间: ${Math.floor(timeLeft / 60)}分${timeLeft % 60}秒`;
+        buyBtn.style.display = '';
+      }
+      overlay.classList.add('active');
+    }
+
+    function buySteps() {
+      if (timeLeft < 10) return;
+      timeLeft -= 10;
+      stepsLeft = 5;
+      stepsBought++;
+      isPaused = false;
+      document.getElementById('stepsExhaustedOverlay').classList.remove('active');
+      timerInterval = setInterval(tick, 1000);
+      updateUI();
+    }
+
+    function stepsExhaustedGiveUp() {
+      document.getElementById('stepsExhaustedOverlay').classList.remove('active');
+      endGame(false);
+    }
+
+    // ===== RENDERING =====
+    function drawCell(row, col) {
+      const cell = grid[row][col];
+      if (cell.invalid) return;
+      if (cell.removed && cell.alpha <= 0 && !cell.stone) return;
+
+      const cs = currentCellSize;
+      const pos = getCellPos(row, col);
+      const x = pos.x, y = pos.y;
+
+      ctx.save();
+      ctx.globalAlpha = cell.alpha;
+      const padding = Math.max(2, Math.floor(cs * 0.08));
+
+      if (cell.stone) {
+        ctx.fillStyle = '#5d6d7e';
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 2;
+        roundRect(x + padding, y + padding, cs - padding*2, cs - padding*2, 4);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        ctx.font = `${Math.floor(cs * 0.5)}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🪨', x + cs/2, y + cs/2 + 1);
+      } else {
+        ctx.fillStyle = '#fef9e7';
+        ctx.shadowColor = 'rgba(0,0,0,0.3)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 2;
+        roundRect(x + padding, y + padding, cs - padding*2, cs - padding*2, 6);
+        ctx.fill();
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        if (hoveredCell?.row === row && hoveredCell?.col === col && !cell.removed) {
+          ctx.fillStyle = 'rgba(243,156,18,0.2)';
+          roundRect(x+padding, y+padding, cs-padding*2, cs-padding*2, 6);
+          ctx.fill();
+        }
+
+        if (selected?.row === row && selected?.col === col) {
+          const pulse = Math.sin(Date.now() / 150) * 0.15 + 0.85;
+          ctx.strokeStyle = `rgba(243,156,18,${pulse})`;
+          ctx.lineWidth = 3;
+          roundRect(x+padding-1, y+padding-1, cs-padding*2+2, cs-padding*2+2, 7);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(243,156,18,0.15)';
+          roundRect(x+padding, y+padding, cs-padding*2, cs-padding*2, 6);
+          ctx.fill();
+        }
+
+        if (errorFlash?.row === row && errorFlash?.col === col) {
+          ctx.fillStyle = `rgba(231,76,60,${errorFlash.alpha})`;
+          roundRect(x+padding, y+padding, cs-padding*2, cs-padding*2, 6);
+          ctx.fill();
+        }
+
+        if (hintCells) {
+          for (const h of hintCells) {
+            if (h.row === row && h.col === col) {
+              const pulse = Math.sin(Date.now() / 200) * 0.2 + 0.6;
+              ctx.strokeStyle = `rgba(39, 174, 96, ${pulse})`;
+              ctx.lineWidth = 3;
+              roundRect(x+padding-1, y+padding-1, cs-padding*2+2, cs-padding*2+2, 7);
+              ctx.stroke();
+              ctx.fillStyle = `rgba(39, 174, 96, 0.2)`;
+              roundRect(x+padding, y+padding, cs-padding*2, cs-padding*2, 6);
+              ctx.fill();
+            }
+          }
+        }
+
+        if (!cell.removed) {
+          ctx.font = `${Math.floor(cs * 0.52)}px Arial`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(cell.animal, x + cs/2, y + cs/2 + 1);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawConnectingLine() {
+      if (!connectingLine || !connectingLine.path) return;
+      const cl = connectingLine;
+
+      ctx.save();
+      ctx.globalAlpha = cl.alpha ?? 1;
+      ctx.strokeStyle = '#00d4ff';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = '#00d4ff';
+      ctx.shadowBlur = 10;
+
+      const from = getPointPos(cl.from.row, cl.from.col);
+      const to = getPointPos(cl.to.row, cl.to.col);
+
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      if (cl.path && Array.isArray(cl.path)) {
+        for (const p of cl.path) {
+          if (p && typeof p.row === 'number' && typeof p.col === 'number') {
+            const pp = getPointPos(p.row, p.col);
+            ctx.lineTo(pp.x, pp.y);
+          }
+        }
+      }
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function updateParticles() {
+      try {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') {
+            particles.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx; p.y += p.vy;
+          p.vx *= 0.96; p.vy *= 0.96;
+          p.alpha -= p.decay;
+          if (p.alpha <= 0) particles.splice(i, 1);
+        }
+        for (let i = starParticles.length - 1; i >= 0; i--) {
+          const p = starParticles[i];
+          if (!p || typeof p.x !== 'number' || typeof p.y !== 'number') {
+            starParticles.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx; p.y += p.vy;
+          p.alpha -= p.alphaDecay;
+          if (p.alpha <= 0) starParticles.splice(i, 1);
+        }
+      } catch (e) {
+        particles = [];
+        starParticles = [];
+      }
+    }
+
+    function drawParticles() {
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const p of starParticles) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+          const angle = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+          const r = i % 2 === 0 ? p.size : p.size / 2;
+          if (i === 0) ctx.moveTo(p.x + Math.cos(angle) * r, p.y + Math.sin(angle) * r);
+          else ctx.lineTo(p.x + Math.cos(angle) * r, p.y + Math.sin(angle) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function draw() {
+      try {
+        ctx.fillStyle = '#0d1b2a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (!gameRunning && !grid.length) return;
+        if (!LEVELS[currentLevel]) return;
+
+        const level = LEVELS[currentLevel];
+        for (let r = 0; r < level.rows; r++) {
+          for (let c = 0; c < level.cols; c++) {
+            if (grid[r] && grid[r][c]) drawCell(r, c);
+          }
+        }
+
+        drawConnectingLine();
+        drawParticles();
+      } catch (e) {
+        console.error('Draw error:', e);
+      }
+    }
+
+    function gameLoop() {
+      updateParticles();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    init();
+  </script>
+</body>
+</html>
